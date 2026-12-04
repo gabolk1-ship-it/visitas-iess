@@ -95,7 +95,7 @@ function PrepararBolsa({ paciente, fecha, medicoId, alTerminar, alCancelar }: {
     const it = items[camara.i];
     return (
       <main className="pantalla">
-        <Camara titulo={camara.tipo === 'bolsa' ? 'Foto del contenido de la bolsa' : camara.tipo === 'receta' ? 'Receta especial' : 'Caja de ' + it.orden.medicamento}
+        <Camara libre titulo={camara.tipo === 'bolsa' ? 'Foto del contenido de la bolsa' : camara.tipo === 'receta' ? 'Receta especial' : 'Caja de ' + it.orden.medicamento}
           ayuda={camara.tipo === 'caja' ? 'Encuadre el lote y el vencimiento impresos.' : camara.tipo === 'bolsa' ? 'Todos los medicamentos juntos, antes de cerrar la bolsa.' : 'La receta completa y legible.'}
           sello={sello(camara.tipo)} alCancelar={() => setCamara(null)}
           alCapturar={async (c) => {
@@ -188,7 +188,7 @@ function Devoluciones({ bolsas, pacientes, medicoId }: { bolsas: Bolsa[]; pacien
   }, [bolsas]);
 
   if (fotoPara) {
-    return <Camara titulo="Foto de lo devuelto" ayuda="Las cajas devueltas, con el lote visible." sello={() => ['IESS Cotocollao · devolución', `${hoy()} ${horaLocal()}`]}
+    return <Camara libre titulo="Foto de lo devuelto" ayuda="Las cajas devueltas, con el lote visible." sello={() => ['IESS Cotocollao · devolución', `${hoy()} ${horaLocal()}`]}
       alCancelar={() => setFotoPara(null)}
       alCapturar={async (c) => {
         try {

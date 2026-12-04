@@ -1,6 +1,8 @@
 /**
- * Cámara en vivo dentro de la app. No existe opción de subir archivos ni de abrir la galería:
- * la foto es siempre un cuadro capturado en ese momento del visor.
+ * Cámara dentro de la app.
+ * - Modo estricto (médicos, por defecto): solo teléfono, foto en vivo, sin galería ni archivos, sin cámaras virtuales.
+ * - Modo libre (farmacia, en el dispensario): cualquier equipo y cámara (incluida la de la computadora),
+ *   y también se puede elegir una imagen guardada si no hay cámara.
  */
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
@@ -18,9 +20,12 @@ interface Props {
   alCapturar?: (c: HTMLCanvasElement) => void | Promise<void>;
   alLeerQr?: (texto: string) => void;
   alCancelar?: () => void;
+  /** Sin restricciones de equipo ni de cámara, y con opción de elegir archivo. Solo para farmacia. */
+  libre?: boolean;
 }
 
-export default function Camara({ modo = 'foto', frontal = false, titulo, ayuda, sello, alCapturar, alLeerQr, alCancelar }: Props) {
+export default function Camara({ modo = 'foto', frontal = false, titulo, ayuda, sello, alCapturar, alLeerQr, alCancelar, libre = false }: Props) {
+  const archivo = useRef<HTMLInputElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const flujo = useRef<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +36,7 @@ export default function Camara({ modo = 'foto', frontal = false, titulo, ayuda, 
     let vivo = true;
     let raf = 0;
     (async () => {
-      if (!esMovil()) { setError('La captura solo funciona desde un teléfono.'); return; }
+      if (!libre && !esMovil()) { setError('La captura solo funciona desde un teléfono.'); return; }
       try {
         const s = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: frontal ? 'user' : 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
@@ -39,7 +44,7 @@ export default function Camara({ modo = 'foto', frontal = false, titulo, ayuda, 
         });
         const etiqueta = s.getVideoTracks()[0]?.label || '';
         const dispositivos = await navigator.mediaDevices.enumerateDevices();
-        if (CAMARAS_VIRTUALES.test(etiqueta) || dispositivos.some((d) => d.kind === 'videoinput' && CAMARAS_VIRTUALES.test(d.label) && d.label === etiqueta)) {
+        if (!libre && (CAMARAS_VIRTUALES.test(etiqueta) || dispositivos.some((d) => d.kind === 'videoinput' && CAMARAS_VIRTUALES.test(d.label) && d.label === etiqueta))) {
           s.getTracks().forEach((t) => t.stop());
           setError('Se detectó una cámara virtual. Use la cámara del teléfono.');
           return;
@@ -78,13 +83,21 @@ export default function Camara({ modo = 'foto', frontal = false, titulo, ayuda, 
       cancelAnimationFrame(raf);
       flujo.current?.getTracks().forEach((t) => t.stop());
     };
-  }, [frontal, modo]);
+  }, [frontal, modo, libre]);
 
   const capturar = () => {
     const v = video.current;
     if (!v || !v.videoWidth) return;
     const lineas = sello ? sello() : [];
     setVista(dibujarConSello(v, v.videoWidth, v.videoHeight, lineas));
+  };
+
+  const elegirArchivo = async (f: File | undefined) => {
+    if (!f) return;
+    const img = await createImageBitmap(f);
+    const lineas = sello ? [...sello(), 'imagen de archivo'] : ['imagen de archivo'];
+    setVista(dibujarConSello(img, img.width, img.height, lineas));
+    img.close();
   };
 
   const usar = async () => {
@@ -99,7 +112,7 @@ export default function Camara({ modo = 'foto', frontal = false, titulo, ayuda, 
         <strong>{titulo}</strong>
         {ayuda && <p>{ayuda}</p>}
       </div>
-      {error ? <p className="error">{error}</p> : (
+      {error && libre && !vista ? <p className="nota">{error} Puede elegir una imagen guardada.</p> : error && !vista ? <p className="error">{error}</p> : (
         <div className="visor">
           <video ref={video} playsInline muted style={{ display: vista ? 'none' : 'block' }} />
           {vista && <img src={vista.toDataURL('image/jpeg', 0.6)} alt="Vista previa" />}
@@ -109,6 +122,10 @@ export default function Camara({ modo = 'foto', frontal = false, titulo, ayuda, 
       <div className="acciones">
         {alCancelar && <button className="sec" onClick={alCancelar} disabled={ocupado}>Cancelar</button>}
         {modo === 'foto' && !error && !vista && <button onClick={capturar}>Tomar foto</button>}
+        {libre && modo === 'foto' && !vista && <>
+          <button className="sec" onClick={() => archivo.current?.click()}>Elegir archivo</button>
+          <input ref={archivo} type="file" accept="image/*" hidden onChange={(e) => { elegirArchivo(e.target.files?.[0]); e.target.value = ''; }} />
+        </>}
         {vista && <button className="sec" onClick={() => setVista(null)} disabled={ocupado}>Repetir</button>}
         {vista && <button onClick={usar} disabled={ocupado}>{ocupado ? 'Guardando…' : 'Usar foto'}</button>}
       </div>
