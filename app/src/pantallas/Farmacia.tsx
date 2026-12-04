@@ -26,7 +26,7 @@ export default function Farmacia() {
   const cargar = async () => {
     setError(null);
     try {
-      await sincronizar();
+      sincronizar(); // en paralelo, no bloquea la carga de órdenes
       const r = await llamar<DatosDia>('farmacia_dia', { fecha, medico_id: medico || undefined });
       setDatos(r);
       const loc: Record<string, boolean> = {};

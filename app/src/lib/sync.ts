@@ -25,11 +25,16 @@ async function subirFotos() {
   const pendientes = await db.fotos.where('subida').equals(0).limit(20).toArray();
   if (!pendientes.length) return;
   const { urls } = await llamar<{ urls: Record<string, string> }>('firmar', { metodo: 'PUT', claves: pendientes.map((f) => f.key) });
-  for (const f of pendientes) {
-    const r = await fetch(urls[f.key], { method: 'PUT', body: f.blob, headers: { 'Content-Type': 'application/octet-stream' } });
-    if (!r.ok) throw new Error('No se pudo subir una foto (' + r.status + ')');
-    await db.fotos.update(f.key, { subida: 1 });
-  }
+  // Hasta 4 fotos a la vez: mucho más rápido que una por una con señal móvil.
+  const cola = [...pendientes];
+  const subir = async () => {
+    for (let f = cola.shift(); f; f = cola.shift()) {
+      const r = await fetch(urls[f.key], { method: 'PUT', body: f.blob, headers: { 'Content-Type': 'application/octet-stream' } });
+      if (!r.ok) throw new Error('No se pudo subir una foto (' + r.status + ')');
+      await db.fotos.update(f.key, { subida: 1 });
+    }
+  };
+  await Promise.all([subir(), subir(), subir(), subir()]);
   // Se borra del teléfono lo que ya está en el servidor.
   await db.fotos.where('subida').equals(1).delete();
   if (pendientes.length === 20) await subirFotos();

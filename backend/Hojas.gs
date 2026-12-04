@@ -155,11 +155,17 @@ function actualizar_(nombre, id, cambios) {
   return true;
 }
 
+/** Config se guarda 2 min en caché: un cambio en la pestaña Config tarda hasta 2 min en aplicarse. */
 function config_() {
   if (CACHE_TABLAS_._config) return CACHE_TABLAS_._config;
+  const cache = CacheService.getScriptCache();
+  const guardado = cache.get('config');
+  if (guardado) return (CACHE_TABLAS_._config = JSON.parse(guardado));
   const c = {};
   tabla_('Config').forEach(function (f) { c[f.clave] = f.valor; });
   CACHE_TABLAS_._config = c;
+  const texto = JSON.stringify(c);
+  if (texto.length < 90000) cache.put('config', texto, 120);
   return c;
 }
 

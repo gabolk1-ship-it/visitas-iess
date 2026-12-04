@@ -55,7 +55,7 @@ function desactivarTelefonos() {
     const id = hoja_('Usuarios').getRange(fila, 1).getDisplayValue();
     let n = 0;
     tabla_('Dispositivos').forEach(function (d) {
-      if (d.usuario_id === id && d.activo === 'SI') { actualizar_('Dispositivos', d.token_hash, { activo: 'NO' }); n++; }
+      if (d.usuario_id === id && d.activo === 'SI') { actualizar_('Dispositivos', d.token_hash, { activo: 'NO' }); CacheService.getScriptCache().remove('tok:' + d.token_hash); n++; }
     });
     auditar_(Session.getActiveUser().getEmail(), 'desactivar_telefonos', id);
     ui.alert(n + ' teléfono(s) desactivado(s) para el usuario ' + id + '.');

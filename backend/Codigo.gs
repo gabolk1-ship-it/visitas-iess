@@ -52,14 +52,21 @@ function exigirRol_(usuario, roles) {
   if (roles.indexOf(usuario.rol) < 0) throw new Error('Sin permiso para esta acción');
 }
 
+/** Autentica el teléfono. El resultado se guarda 5 min en caché para no leer dos hojas en cada petición.
+ *  Desactivar un teléfono desde el menú borra su caché al instante. */
 function autenticar_(token) {
   if (!token) throw new Error('Falta token');
   const hash = sha256Hex_(String(token));
+  const cache = CacheService.getScriptCache();
+  const guardado = cache.get('tok:' + hash);
+  if (guardado) return JSON.parse(guardado);
   const disp = tabla_('Dispositivos').find(function (d) { return d.token_hash === hash && d.activo === 'SI'; });
   if (!disp) throw new Error('Teléfono no autorizado');
   const u = tabla_('Usuarios').find(function (x) { return x.id === disp.usuario_id && x.activo === 'SI'; });
   if (!u) throw new Error('Usuario inactivo');
-  return { id: u.id, nombre: u.nombre, rol: u.rol, dispositivo: hash.slice(0, 12), _disp: disp };
+  const usuario = { id: u.id, nombre: u.nombre, rol: u.rol, dispositivo: hash.slice(0, 12), _disp: { token_hash: hash } };
+  cache.put('tok:' + hash, JSON.stringify(usuario), 300);
+  return usuario;
 }
 
 function activar_(d) {

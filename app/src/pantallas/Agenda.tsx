@@ -33,23 +33,31 @@ export default function Agenda() {
   const [abierta, setAbierta] = useState<string | null>(null);
   const [retirando, setRetirando] = useState(false);
 
+  const aplicar = useCallback(async (d: AgendaDia | null, desdeCache: boolean) => {
+    if (!d) return;
+    const loc: Record<string, VisitaLocal> = {};
+    for (const a of d.agenda) { const v = await leerPrivado<VisitaLocal>('visita:' + a.id); if (v) loc[a.id] = v; }
+    const ret: Record<string, boolean> = {};
+    for (const b of d.bolsas) ret[b.id] = b.estado !== 'preparada' || !!(await leerPrivado<boolean>('retiro:' + b.id));
+    setLocales(loc);
+    setRetirados(ret);
+    setDatos(d);
+    setCache(desdeCache);
+  }, []);
+
   const recargar = useCallback(async () => {
     setCargando(true);
-    await sincronizar();
-    const r = await cargarAgenda(fecha);
-    setDatos(r.datos);
-    setCache(r.desdeCache);
     setConf((await leerConfig()) || null);
-    if (r.datos) {
-      const loc: Record<string, VisitaLocal> = {};
-      for (const a of r.datos.agenda) { const v = await leerPrivado<VisitaLocal>('visita:' + a.id); if (v) loc[a.id] = v; }
-      setLocales(loc);
-      const ret: Record<string, boolean> = {};
-      for (const b of r.datos.bolsas) ret[b.id] = b.estado !== 'preparada' || !!(await leerPrivado<boolean>('retiro:' + b.id));
-      setRetirados(ret);
-    }
+    // 1) Muestra al instante lo guardado en el teléfono.
+    const local = await leerPrivado<AgendaDia>('agenda:' + fecha);
+    if (local) { await aplicar(local, true); setCargando(false); }
+    // 2) En paralelo: envía pendientes y descarga la agenda nueva (no se esperan uno al otro).
+    sincronizar();
+    const r = await cargarAgenda(fecha);
+    if (!r.desdeCache || !local) await aplicar(r.datos, r.desdeCache);
+    setConf((await leerConfig()) || null);
     setCargando(false);
-  }, [fecha]);
+  }, [fecha, aplicar]);
 
   useEffect(() => { recargar(); }, [recargar]);
 

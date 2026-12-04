@@ -62,6 +62,7 @@ const ctx = {
       return fmt.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day).replace('HH', p.hour === '24' ? '00' : p.hour).replace('mm', p.minute).replace('ss', p.second);
     }
   },
+  CacheService: { getScriptCache: () => { const m = (globalThis.__cache ||= new Map()); return { get: (k) => m.get(k) ?? null, put: (k, v) => m.set(k, v), remove: (k) => m.delete(k) }; } },
   LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => ({ R2_ACCOUNT_ID: 'cuenta', R2_BUCKET: 'fotos', R2_ACCESS_KEY_ID: 'AK', R2_SECRET_ACCESS_KEY: 'SK', TELEGRAM_TOKEN: 't', TELEGRAM_CHAT_ID: '1' })[k] || null }) },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ setMimeType: () => ({ texto: t }) }) },
